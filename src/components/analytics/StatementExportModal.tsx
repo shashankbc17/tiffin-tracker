@@ -638,12 +638,17 @@ export const StatementExportModal: React.FC<StatementExportModalProps> = ({
                 <div style={{ fontSize: '11px', fontWeight: 700, color: '#065f46', marginBottom: '4px' }}>
                   💳 Advance &amp; Top-Up Payments Received in this Period:
                 </div>
-                {statementData.topUpRows.map((t, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#047857', padding: '2px 0' }}>
-                    <span>• {t.date}: +{statementData.currency}{t.amount.toLocaleString()} (+{t.addedDays}d) - {t.planTitle}{t.notes ? ` [${t.notes}]` : ''}</span>
-                    <strong style={{ color: '#065f46' }}>+{statementData.currency}{t.amount.toLocaleString()}</strong>
+                {statementData.topUpRows.map((t, i) => {
+                  const isOut = t.amount < 0;
+                  const sign = isOut ? '-' : '+';
+                  const daysSign = t.addedDays >= 0 ? '+' : '';
+                  return (
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: isOut ? '#92400e' : '#047857', padding: '2px 0' }}>
+                    <span>• {t.date}: {sign}{statementData.currency}{Math.abs(t.amount).toLocaleString()} ({daysSign}{t.addedDays}d) - {t.planTitle}{t.notes ? ` [${t.notes}]` : ''}</span>
+                    <strong style={{ color: isOut ? '#92400e' : '#065f46' }}>{sign}{statementData.currency}{Math.abs(t.amount).toLocaleString()}</strong>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

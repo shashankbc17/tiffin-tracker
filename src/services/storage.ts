@@ -25,7 +25,7 @@ export const DEFAULT_CONFIG: RateConfig = {
 /**
  * WhatsApp Chat Audited Dataset (+91 98868 63284)
  * Generates verified Breakfast & Lunch subscription plans and historical logs
- * with all exact cook-off and user-skip days from Sept 21 to Oct 26, 2026.
+ * with all exact cook-off, user-skip, rate-change, and cancellation updates from Sept 21 to Dec 6, 2026.
  */
 export function generateVerifiedWhatsAppPlansAndRecords(): {
   packages: PackagePlan[];
@@ -34,53 +34,118 @@ export function generateVerifiedWhatsAppPlansAndRecords(): {
 } {
   const breakfastPkg: PackagePlan = {
     id: 'pkg_breakfast_sep21',
-    title: 'Breakfast Subscription (Extended)',
+    title: 'Breakfast Subscription',
     startDate: '2026-09-21',
-    totalDays: 28, // 20 days initially + ₹1,000 cash advance extension
+    totalDays: 63.8, // 20 initial (₹2000) + 10 advance (₹1000) + 23 Nov refill (₹2300) + 10.8 Lunch credit transfer (₹1080)
     activeDaysOfWeek: [1, 2, 3, 4, 5, 6], // Mon - Sat (No Sundays)
     breakfastDaysOfWeek: [1, 2, 3, 4, 5, 6],
     includesBreakfast: true,
     includesLunch: false,
     breakfastRate: 50,
     lunchRate: 0,
-    defaultPersons: 2, // 2 persons / plates per delivery @ ₹50
-    totalAmountPaid: 3400, // ₹2,400 initial 20-day plan + ₹1,000 cash advance on Sept 26
+    defaultPersons: 2, // 2 persons / plates per delivery @ ₹50 (₹100/day)
+    totalAmountPaid: 6380, // ₹2,000 + ₹1,000 + ₹2,300 + ₹1,080 transferred from cancelled Lunch
     status: 'active',
-    notes: 'Started Sept 21. 2 persons per day @ ₹50/plate. Extended with ₹1,000 cash advance on Sept 26.',
+    notes: 'Started Sept 21. 2 plates/day @ ₹50 (₹100/day). Refilled ₹1,000 (Sep 26), ₹2,300 (Nov 2), and +₹1,080 transferred from cancelled Lunch (Nov 22).',
+    updatedAt: '2026-12-06T15:00:00.000Z',
     topUps: [
       {
         id: 'topup_sep26_1000',
         date: '2026-09-26',
         amount: 1000,
-        addedDays: 8,
+        addedDays: 10,
         previousTotalDays: 20,
-        newTotalDays: 28,
-        previousTotalAmount: 2400,
-        newTotalAmount: 3400,
+        newTotalDays: 30,
+        previousTotalAmount: 2000,
+        newTotalAmount: 3000,
         breakfastDaysOfWeek: [1, 2, 3, 4, 5, 6],
         breakfastRate: 50,
         defaultPersons: 2,
-        notes: 'Advance top-up sent via GPay to extend breakfast plan by 8 days',
+        notes: 'Cash advance sent via GPay (Plan remaining amount ₹2,400)',
         createdAt: '2026-09-26T22:17:00.000Z',
+      },
+      {
+        id: 'topup_nov02_2300',
+        date: '2026-11-02',
+        amount: 2300,
+        addedDays: 23,
+        previousTotalDays: 30,
+        newTotalDays: 53,
+        previousTotalAmount: 3000,
+        newTotalAmount: 5300,
+        breakfastDaysOfWeek: [1, 2, 3, 4, 5, 6],
+        breakfastRate: 50,
+        defaultPersons: 2,
+        notes: 'Nov Breakfast refill (23 days till Nov 30, adjusted for 2 carry-over days)',
+        createdAt: '2026-11-02T09:09:00.000Z',
+      },
+      {
+        id: 'topup_nov22_lunch_transfer_1080',
+        date: '2026-11-22',
+        amount: 1080,
+        addedDays: 10.8,
+        previousTotalDays: 53,
+        newTotalDays: 63.8,
+        previousTotalAmount: 5300,
+        newTotalAmount: 6380,
+        breakfastDaysOfWeek: [1, 2, 3, 4, 5, 6],
+        breakfastRate: 50,
+        defaultPersons: 2,
+        notes: 'Unused Lunch balance transferred to Breakfast (Lunch stopped from Nov 23)',
+        createdAt: '2026-11-22T18:36:00.000Z',
       },
     ],
   };
 
   const lunchPkg: PackagePlan = {
     id: 'pkg_lunch_oct09',
-    title: 'Daily Lunch Subscription',
+    title: 'Daily Lunch Subscription (Stopped Nov 23)',
     startDate: '2026-10-09',
-    totalDays: 20,
+    endDate: '2026-11-22',
+    totalDays: 29, // 29 total delivered days (25 @ ₹120 + 4 @ ₹150 = ₹3,600)
     activeDaysOfWeek: [1, 2, 3, 4, 5, 6], // Mon - Sat (No Sundays)
     lunchDaysOfWeek: [1, 2, 3, 4, 5, 6],
     includesBreakfast: false,
     includesLunch: true,
     breakfastRate: 0,
     lunchRate: 120,
-    defaultPersons: 1, // Strictly 1 person (4 chapathis)
-    totalAmountPaid: 2400,
-    status: 'active',
-    notes: 'Started Oct 9. 20 days @ ₹120/day (4 chapathis) for 1 person. Paid ₹2,400 on Oct 8.',
+    defaultPersons: 1,
+    totalAmountPaid: 3600, // ₹2,400 + ₹2,280 = ₹4,680 paid, minus ₹1,080 transferred to Breakfast
+    status: 'completed',
+    notes: 'Oct 9 – Nov 21. 25 days @ ₹120 (4 chapathis) + 4 days Nov 18–21 @ ₹150 (6 chapathis). Cancelled from Nov 23; ₹1,080 unused transferred to Breakfast.',
+    updatedAt: '2026-12-06T15:00:00.000Z',
+    topUps: [
+      {
+        id: 'topup_nov06_2280',
+        date: '2026-11-06',
+        amount: 2280,
+        addedDays: 19,
+        previousTotalDays: 20,
+        newTotalDays: 39,
+        previousTotalAmount: 2400,
+        newTotalAmount: 4680,
+        lunchDaysOfWeek: [1, 2, 3, 4, 5, 6],
+        lunchRate: 120,
+        defaultPersons: 1,
+        notes: 'Nov Lunch refill for 19 days @ ₹120/day',
+        createdAt: '2026-11-06T09:32:00.000Z',
+      },
+      {
+        id: 'topup_nov22_transfer_out_1080',
+        date: '2026-11-22',
+        amount: -1080,
+        addedDays: -10,
+        previousTotalDays: 39,
+        newTotalDays: 29,
+        previousTotalAmount: 4680,
+        newTotalAmount: 3600,
+        lunchDaysOfWeek: [1, 2, 3, 4, 5, 6],
+        lunchRate: 120,
+        defaultPersons: 1,
+        notes: 'Lunch cancelled from Nov 23 — ₹1,080 unused balance transferred to Breakfast',
+        createdAt: '2026-11-22T18:36:00.000Z',
+      },
+    ],
   };
 
   const records: Record<string, DayRecord> = {
@@ -109,7 +174,6 @@ export function generateVerifiedWhatsAppPlansAndRecords(): {
 
     // October Plan Start (Oct 9)
     '2026-10-09': { date: '2026-10-09', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120, menuItem: '4 Chapathis' }, isCookOff: false },
-    // Cook off (Paksha ritual)
     '2026-10-10': { 
       date: '2026-10-10', 
       breakfast: { status: 'skipped', persons: 2, rate: 50, notes: 'Cook off: Paksha ritual at cook\'s home (Carried over)' }, 
@@ -119,7 +183,6 @@ export function generateVerifiedWhatsAppPlansAndRecords(): {
     },
     
     // Week 4
-    // Oct 12: Breakfast delivered late (per chat follow-up), Lunch delivered (3 chapathis)
     '2026-10-12': { 
       date: '2026-10-12', 
       breakfast: { status: 'delivered', persons: 2, rate: 50, notes: 'Delivered late (confirmed)' }, 
@@ -128,7 +191,6 @@ export function generateVerifiedWhatsAppPlansAndRecords(): {
     },
     '2026-10-13': { date: '2026-10-13', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
     '2026-10-14': { date: '2026-10-14', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
-    // Oct 15: Breakfast delivered ("Breakfast barthidhe"), Lunch skipped ("Today no lunch")
     '2026-10-15': { 
       date: '2026-10-15', 
       breakfast: { status: 'delivered', persons: 2, rate: 50, notes: 'Delivered ("Breakfast barthidhe")' }, 
@@ -161,18 +223,129 @@ export function generateVerifiedWhatsAppPlansAndRecords(): {
       isCookOff: false, 
       notes: 'User skip: Out of town travel' 
     },
-    // Service Resumed Thursday Oct 22
     '2026-10-22': { date: '2026-10-22', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
     '2026-10-23': { date: '2026-10-23', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
     '2026-10-24': { date: '2026-10-24', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
 
-    // Week 6 (Current Day)
+    // Week 6
     '2026-10-26': { date: '2026-10-26', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-10-27': { date: '2026-10-27', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-10-28': { date: '2026-10-28', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-10-29': { date: '2026-10-29', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-10-30': { date: '2026-10-30', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-10-31': {
+      date: '2026-10-31',
+      breakfast: { status: 'skipped', persons: 2, rate: 50, notes: 'Cook off: Gas shortage (Carried over)' },
+      lunch: { status: 'skipped', persons: 1, rate: 120, notes: 'Cook off: Gas shortage (Carried over)' },
+      isCookOff: true,
+      notes: 'Cook off: Gas shortage',
+    },
+
+    // November Week 1 (Nov 2 Breakfast refilled ₹2,300; Nov 6 Lunch refilled ₹2,280)
+    '2026-11-02': { date: '2026-11-02', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false, notes: 'Refilled ₹2,300 for 23-day Nov Breakfast' },
+    '2026-11-03': { date: '2026-11-03', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-04': { date: '2026-11-04', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-05': { date: '2026-11-05', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-06': { date: '2026-11-06', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false, notes: 'Refilled ₹2,280 for 19-day Lunch' },
+    '2026-11-07': {
+      date: '2026-11-07',
+      breakfast: { status: 'delivered', persons: 2, rate: 50, notes: 'Delivered ("Only break fast beku")' },
+      lunch: { status: 'skipped', persons: 1, rate: 120, notes: 'User skip: "Tomorrow we don\'t want lunch"' },
+      isCookOff: false,
+      notes: 'User skip for lunch only',
+    },
+
+    // November Week 2
+    '2026-11-09': { date: '2026-11-09', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-10': { date: '2026-11-10', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-11': { date: '2026-11-11', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-12': {
+      date: '2026-11-12',
+      breakfast: { status: 'skipped', persons: 2, rate: 50, notes: 'Cook off: Srinath messaged "Tmrw no breakfast and lunch"' },
+      lunch: { status: 'skipped', persons: 1, rate: 120, notes: 'Cook off: Srinath messaged "Tmrw no breakfast and lunch"' },
+      isCookOff: true,
+      notes: 'Cook off: No breakfast & lunch',
+    },
+    '2026-11-13': { date: '2026-11-13', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-14': { date: '2026-11-14', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'delivered', persons: 1, rate: 120 }, isCookOff: false },
+
+    // November Week 3 (Extra 2 chapathis upgrade -> ₹150 from Nov 18)
+    '2026-11-16': {
+      date: '2026-11-16',
+      breakfast: { status: 'skipped', persons: 2, rate: 50, notes: 'Cook off: Srinath father unwell ("Appange usharila")' },
+      lunch: { status: 'skipped', persons: 1, rate: 120, notes: 'Cook off: Srinath father unwell ("Appange usharila")' },
+      isCookOff: true,
+      notes: 'Cook off: Father unwell',
+    },
+    '2026-11-17': {
+      date: '2026-11-17',
+      breakfast: { status: 'delivered', persons: 2, rate: 50 },
+      lunch: { status: 'delivered', persons: 1, rate: 120, menuItem: '4 Chapathis', notes: 'Only 4 chapathis delivered (charged ₹120)' },
+      isCookOff: false,
+    },
+    '2026-11-18': {
+      date: '2026-11-18',
+      breakfast: { status: 'delivered', persons: 2, rate: 50 },
+      lunch: { status: 'delivered', persons: 1, rate: 150, menuItem: '6 Chapathis', notes: 'Extra 2 chapathis delivered (+₹30 = ₹150)' },
+      isCookOff: false,
+    },
+    '2026-11-19': {
+      date: '2026-11-19',
+      breakfast: { status: 'delivered', persons: 2, rate: 50 },
+      lunch: { status: 'delivered', persons: 1, rate: 150, menuItem: '6 Chapathis' },
+      isCookOff: false,
+    },
+    '2026-11-20': {
+      date: '2026-11-20',
+      breakfast: { status: 'delivered', persons: 2, rate: 50 },
+      lunch: { status: 'delivered', persons: 1, rate: 150, menuItem: '6 Chapathis' },
+      isCookOff: false,
+    },
+    '2026-11-21': {
+      date: '2026-11-21',
+      breakfast: { status: 'delivered', persons: 2, rate: 50 },
+      lunch: { status: 'delivered', persons: 1, rate: 150, menuItem: '6 Chapathis' },
+      isCookOff: false,
+    },
+
+    // November Week 4 (Lunch cancelled from Mon Nov 23; Breakfast only)
+    '2026-11-23': { date: '2026-11-23', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-24': { date: '2026-11-24', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-25': { date: '2026-11-25', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-26': { date: '2026-11-26', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-27': { date: '2026-11-27', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-11-28': { date: '2026-11-28', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+
+    // Nov 30 - Dec 2 (3-day Breakfast skip) & Dec 3-5 (Resumed)
+    '2026-11-30': {
+      date: '2026-11-30',
+      breakfast: { status: 'skipped', persons: 2, rate: 50, notes: 'User skip: Nov 30 – Dec 2 off (Day 1 of 3)' },
+      lunch: { status: 'none', persons: 1, rate: 120 },
+      isCookOff: false,
+      notes: 'User skip: 3 days breakfast off (Nov 30 – Dec 2)',
+    },
+    '2026-12-01': {
+      date: '2026-12-01',
+      breakfast: { status: 'skipped', persons: 2, rate: 50, notes: 'User skip: Nov 30 – Dec 2 off (Day 2 of 3)' },
+      lunch: { status: 'none', persons: 1, rate: 120 },
+      isCookOff: false,
+      notes: 'User skip: 3 days breakfast off (Nov 30 – Dec 2)',
+    },
+    '2026-12-02': {
+      date: '2026-12-02',
+      breakfast: { status: 'skipped', persons: 2, rate: 50, notes: 'User skip: Nov 30 – Dec 2 off (Day 3 of 3)' },
+      lunch: { status: 'none', persons: 1, rate: 120 },
+      isCookOff: false,
+      notes: 'User skip: 3 days breakfast off (Nov 30 – Dec 2)',
+    },
+    '2026-12-03': { date: '2026-12-03', breakfast: { status: 'delivered', persons: 2, rate: 50, notes: 'Service resumed Thursday' }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-12-04': { date: '2026-12-04', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
+    '2026-12-05': { date: '2026-12-05', breakfast: { status: 'delivered', persons: 2, rate: 50 }, lunch: { status: 'none', persons: 1, rate: 120 }, isCookOff: false },
   };
 
   return {
-    packages: [lunchPkg, breakfastPkg],
-    activePackageId: lunchPkg.id,
+    packages: [breakfastPkg, lunchPkg],
+    activePackageId: breakfastPkg.id,
     records,
   };
 }

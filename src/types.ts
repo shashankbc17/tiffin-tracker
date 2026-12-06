@@ -44,6 +44,7 @@ export interface PackagePlan {
   id: string;
   title: string;
   startDate: string; // 'YYYY-MM-DD'
+  endDate?: string; // Optional 'YYYY-MM-DD' cutoff when plan ended/cancelled
   totalDays: number; // e.g. 30 days
   activeDaysOfWeek: number[]; // 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
   breakfastDaysOfWeek?: number[]; // independent breakfast schedule

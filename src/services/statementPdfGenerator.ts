@@ -85,14 +85,18 @@ export function generateBankStatementData(
   const currency = config.currency || '₹';
   const { dateStr: todayStr, formattedDate: todayFormatted } = getIstNow();
 
-  // 1. Identify all active packages to collate
-  const activePackages = packages && packages.length > 0
-    ? packages.filter((p) => p.status === 'active')
+  // 1. Identify all active & completed packages to collate
+  const activePackages = periodType === 'package' && pkg
+    ? [pkg]
+    : packages && packages.length > 0
+    ? packages.filter((p) => p.status === 'active' || p.status === 'completed')
     : (pkg ? [pkg] : []);
 
   const bPkg = packages?.find((p) => p.status === 'active' && p.includesBreakfast) ||
+    packages?.find((p) => p.includesBreakfast) ||
     (pkg?.includesBreakfast ? pkg : null);
   const lPkg = packages?.find((p) => p.status === 'active' && p.includesLunch) ||
+    packages?.find((p) => p.includesLunch) ||
     (pkg?.includesLunch ? pkg : null);
 
   const defaultBRate = bPkg?.breakfastRate || config.defaultBreakfastRate || 50;
@@ -237,8 +241,12 @@ export function generateBankStatementData(
     });
     const dayOfWeek = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
 
-    const isBActive = bPkg ? (dateStr >= bPkg.startDate && isMealActiveOnDate(dateStr, bPkg, 'breakfast')) : true;
-    const isLActive = lPkg ? (dateStr >= lPkg.startDate && isMealActiveOnDate(dateStr, lPkg, 'lunch')) : false;
+    const isBActive = bPkg
+      ? (dateStr >= bPkg.startDate && (!bPkg.endDate || dateStr <= bPkg.endDate) && isMealActiveOnDate(dateStr, bPkg, 'breakfast'))
+      : true;
+    const isLActive = lPkg
+      ? (dateStr >= lPkg.startDate && (!lPkg.endDate || dateStr <= lPkg.endDate) && isMealActiveOnDate(dateStr, lPkg, 'lunch'))
+      : false;
 
     // Cook holiday / off day
     if (rec?.isCookOff) {
@@ -521,7 +529,9 @@ export function generateFullBankStatementText(data: StatementSummaryData): strin
   if (data.topUpRows && data.topUpRows.length > 0) {
     const topUpLines = data.topUpRows.map((t) => {
       const notesPart = t.notes ? ` [${t.notes}]` : '';
-      return `• 💰 *${t.date}:* +${currency}${t.amount.toLocaleString()} (+${t.addedDays} days) · ${t.planTitle}${notesPart}`;
+      const sign = t.amount < 0 ? '-' : '+';
+      const daysSign = t.addedDays >= 0 ? '+' : '';
+      return `• 💰 *${t.date}:* ${sign}${currency}${Math.abs(t.amount).toLocaleString()} (${daysSign}${t.addedDays} days) · ${t.planTitle}${notesPart}`;
     });
     topUpsText = `\n💳 *ADVANCE & TOP-UP PAYMENTS RECORDED:*\n${topUpLines.join('\n')}\n`;
   }

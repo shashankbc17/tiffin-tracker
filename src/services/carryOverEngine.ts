@@ -276,6 +276,7 @@ export function calculateCarryOver(
 
   for (const dateStr of recordDates) {
     if (dateStr < pkg.startDate) continue;
+    if (pkg.endDate && dateStr > pkg.endDate) continue;
 
     const day = records[dateStr];
     const isFuture = dateStr > todayStr;
@@ -299,7 +300,10 @@ export function calculateCarryOver(
 
     // Breakfast calculation
     if (pkg.includesBreakfast && day.breakfast) {
-      const bRate = pkg.breakfastRate || day.breakfast.rate || config.defaultBreakfastRate;
+      const bRate =
+        (day.breakfast.rate && day.breakfast.rate > 0 ? day.breakfast.rate : 0) ||
+        pkg.breakfastRate ||
+        config.defaultBreakfastRate;
       // Future dates must not count as delivered
       if (!isFuture && (day.breakfast.status === 'delivered' || day.breakfast.status === 'extra')) {
         const deliveredCount = day.breakfast.persons || planPersons;
@@ -321,7 +325,10 @@ export function calculateCarryOver(
 
     // Lunch calculation
     if (pkg.includesLunch && day.lunch) {
-      const lRate = pkg.lunchRate || day.lunch.rate || config.defaultLunchRate;
+      const lRate =
+        (day.lunch.rate && day.lunch.rate > 0 ? day.lunch.rate : 0) ||
+        pkg.lunchRate ||
+        config.defaultLunchRate;
       // Future dates must not count as delivered
       if (!isFuture && (day.lunch.status === 'delivered' || day.lunch.status === 'extra')) {
         const deliveredCount = day.lunch.persons || planPersons;
@@ -443,7 +450,7 @@ export function getActiveMealPackage(
   activePackage: PackagePlan | null,
   meal: 'breakfast' | 'lunch'
 ): PackagePlan | null {
-  if (activePackage) {
+  if (activePackage && activePackage.status === 'active') {
     if (meal === 'breakfast' && activePackage.includesBreakfast) return activePackage;
     if (meal === 'lunch' && activePackage.includesLunch) return activePackage;
   }
@@ -452,12 +459,9 @@ export function getActiveMealPackage(
       (p) => p.status === 'active' && (meal === 'breakfast' ? p.includesBreakfast : p.includesLunch)
     );
     if (matchingActive) return matchingActive;
-    const anyMatching = packages.find(
-      (p) => (meal === 'breakfast' ? p.includesBreakfast : p.includesLunch)
-    );
-    if (anyMatching) return anyMatching;
+    return null;
   }
-  return activePackage;
+  return activePackage?.status === 'active' ? activePackage : null;
 }
 
 /**
@@ -483,12 +487,12 @@ export function getEffectiveMealRates(
   const incBreakfast = Boolean(
     (bPkg && bPkg.includesBreakfast) ||
     (packages && packages.some((p) => p.status === 'active' && p.includesBreakfast)) ||
-    (activePackage ? activePackage.includesBreakfast !== false : true)
+    (!packages?.length && (!activePackage || (activePackage.status === 'active' && activePackage.includesBreakfast !== false)))
   );
   const incLunch = Boolean(
     (lPkg && lPkg.includesLunch) ||
     (packages && packages.some((p) => p.status === 'active' && p.includesLunch)) ||
-    (activePackage ? activePackage.includesLunch !== false : true)
+    (!packages?.length && (!activePackage || (activePackage.status === 'active' && activePackage.includesLunch !== false)))
   );
 
   const breakfastRate =
@@ -567,6 +571,7 @@ export function runAutoDeliveryCheck(
 
     for (const pkg of activePackages) {
       if (curDate < pkg.startDate) continue;
+      if (pkg.endDate && curDate > pkg.endDate) continue;
 
       // Breakfast auto-delivery
       if (pkg.includesBreakfast && isMealActiveOnDate(curDate, pkg, 'breakfast')) {

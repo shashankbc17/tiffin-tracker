@@ -931,7 +931,21 @@ export const PlanManagementView: React.FC<PlanManagementViewProps> = ({
                       >
                         {pkg.title}
                       </h4>
-                      {isActive && (
+                      {pkg.status === 'completed' ? (
+                        <span
+                          style={{
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 'var(--radius-full)',
+                            background: 'rgba(148, 163, 184, 0.16)',
+                            color: '#cbd5e1',
+                            border: '1px solid rgba(148, 163, 184, 0.35)',
+                          }}
+                        >
+                          Stopped{pkg.endDate ? ` · ${pkg.endDate}` : ''}
+                        </span>
+                      ) : isActive && (
                         <span
                           style={{
                             fontSize: '10.5px',
@@ -956,7 +970,7 @@ export const PlanManagementView: React.FC<PlanManagementViewProps> = ({
                   </div>
 
                   {/* Quick Select Button for Inactive Plans */}
-                  {!isActive && (
+                  {!isActive && pkg.status !== 'completed' && (
                     <button
                       type="button"
                       onClick={() => onSelectPackage(pkg.id)}
@@ -1013,7 +1027,10 @@ export const PlanManagementView: React.FC<PlanManagementViewProps> = ({
                 </div>
 
                 {/* Top-Ups Badge & Itemized Revert List */}
-                {pkg.topUps && pkg.topUps.length > 0 && (
+                {pkg.topUps && pkg.topUps.length > 0 && (() => {
+                  const netAmt = pkg.topUps.reduce((s, t) => s + t.amount, 0);
+                  const netDays = Math.round(pkg.topUps.reduce((s, t) => s + t.addedDays, 0) * 10) / 10;
+                  return (
                   <div
                     style={{
                       background: 'rgba(16, 185, 129, 0.08)',
@@ -1029,34 +1046,38 @@ export const PlanManagementView: React.FC<PlanManagementViewProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#34d399', fontWeight: 700 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                         <History size={12} />
-                        <span>{pkg.topUps.length} Top-Up(s) Recorded</span>
+                        <span>{pkg.topUps.length} Wallet Entry(s)</span>
                       </div>
                       <span>
-                        +{currency}{pkg.topUps.reduce((s, t) => s + t.amount, 0).toLocaleString()} (+{pkg.topUps.reduce((s, t) => s + t.addedDays, 0)} days)
+                        {netAmt >= 0 ? '+' : '-'}{currency}{Math.abs(netAmt).toLocaleString()} ({netDays >= 0 ? '+' : ''}{netDays} days)
                       </span>
                     </div>
 
-                    {pkg.topUps.map((t) => (
+                    {pkg.topUps.map((t) => {
+                      const isOut = t.amount < 0;
+                      return (
                       <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--text-secondary)', paddingTop: '2px', borderTop: '1px solid rgba(255, 255, 255, 0.04)' }}>
-                        <span>• {t.date}: +{currency}{t.amount.toLocaleString()} (+{t.addedDays}d){t.notes ? ` [${t.notes}]` : ''}</span>
+                        <span>• {t.date}: <strong style={{ color: isOut ? '#fbbf24' : '#34d399' }}>{isOut ? '-' : '+'}{currency}{Math.abs(t.amount).toLocaleString()}</strong> ({t.addedDays >= 0 ? '+' : ''}{t.addedDays}d){t.notes ? ` [${t.notes}]` : ''}</span>
                         {onRevertTopUp && (
                           <button
                             type="button"
                             onClick={() => {
-                              if (window.confirm(`Revert top-up of ${currency}${t.amount.toLocaleString()} (+${t.addedDays} days) made on ${t.date}?`)) {
+                              if (window.confirm(`Revert entry of ${isOut ? '-' : '+'}${currency}${Math.abs(t.amount).toLocaleString()} (${t.addedDays} days) made on ${t.date}?`)) {
                                 onRevertTopUp(pkg.id, t.id);
                               }
                             }}
-                            title="Revert this top-up"
+                            title="Revert this entry"
                             style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', padding: '1px 4px', fontSize: '10.5px', fontWeight: 700 }}
                           >
                             Revert
                           </button>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Card Actions: Top-Up, Edit & Delete */}
                 <div
@@ -1068,7 +1089,7 @@ export const PlanManagementView: React.FC<PlanManagementViewProps> = ({
                     borderTop: '1px solid var(--glass-border)',
                   }}
                 >
-                  {onOpenTopUp && (
+                  {onOpenTopUp && pkg.status !== 'completed' && (
                     <button
                       type="button"
                       onClick={() => onOpenTopUp(pkg)}

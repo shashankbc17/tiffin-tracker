@@ -25,10 +25,13 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   onClose,
 }) => {
   const effectiveRates = getEffectiveMealRates(packages, activePackage, config);
-  const incBreakfast = effectiveRates.incBreakfast;
-  const incLunch = effectiveRates.incLunch;
+  const incBreakfast = effectiveRates.incBreakfast || Boolean(record?.breakfast?.status && record.breakfast.status !== 'none');
+  const incLunch = effectiveRates.incLunch || Boolean(record?.lunch?.status && record.lunch.status !== 'none');
   const bPlanPersons = effectiveRates.breakfastPersons;
   const lPlanPersons = effectiveRates.lunchPersons;
+  const currency = config.currency || '₹';
+  const bRate = record?.breakfast?.rate && record.breakfast.rate > 0 ? record.breakfast.rate : effectiveRates.breakfastRate;
+  const lRate = record?.lunch?.rate && record.lunch.rate > 0 ? record.lunch.rate : effectiveRates.lunchRate;
 
   const { dateStr: todayStr } = getIstNow();
   const oneMonthAgoStr = addDays(todayStr, -30);
@@ -121,16 +124,16 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
       breakfast: {
         status: incBreakfast ? bStatus : 'none',
         persons: incBreakfast ? bPersons : 0,
-        rate: effectiveRates.breakfastRate,
-        notes: bStatus === 'skipped' ? 'Carried over' : undefined,
+        rate: bRate,
+        notes: bStatus === 'skipped' ? (record?.breakfast?.notes || 'Carried over') : record?.breakfast?.notes,
         menuItem: bMenuItem.trim() || undefined,
         autoDelivered: bAutoDelivered,
       },
       lunch: {
         status: incLunch ? lStatus : 'none',
         persons: incLunch ? lPersons : 0,
-        rate: effectiveRates.lunchRate,
-        notes: lStatus === 'skipped' ? 'Carried over' : undefined,
+        rate: lRate,
+        notes: lStatus === 'skipped' ? (record?.lunch?.notes || 'Carried over') : record?.lunch?.notes,
         menuItem: lMenuItem.trim() || undefined,
         autoDelivered: lAutoDelivered,
       },
@@ -444,6 +447,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <UtensilsCrossed size={16} color="#34d399" />
                 <span style={{ fontWeight: 600, fontSize: '14px' }}>Lunch</span>
+                <span style={{ fontSize: '10.5px', color: '#34d399', background: 'rgba(16, 185, 129, 0.12)', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                  {currency}{lRate}/day
+                </span>
                 {lAutoDelivered && (
                   <span style={{ fontSize: '10px', color: '#60a5fa', background: 'rgba(59, 130, 246, 0.15)', padding: '1px 5px', borderRadius: '4px', fontWeight: 600 }}>
                     ⚡ Auto

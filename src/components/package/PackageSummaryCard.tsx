@@ -274,6 +274,24 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
               >
                 <Clock size={12} /> {daysUntilStart === 1 ? 'Starts Tomorrow' : `Starts ${formattedStartDate}`}
               </span>
+            ) : pkg.status === 'completed' ? (
+              <span
+                style={{
+                  background: 'rgba(148, 163, 184, 0.16)',
+                  color: '#cbd5e1',
+                  border: '1px solid rgba(148, 163, 184, 0.35)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  padding: '4px 10px',
+                  borderRadius: 'var(--radius-full)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <ShieldCheck size={12} /> Stopped{pkg.endDate ? ` (${pkg.endDate})` : ''}
+              </span>
             ) : (
               <span className="badge badge-carryover" style={{ whiteSpace: 'nowrap' }}>
                 <ShieldCheck size={12} /> Active Plan
@@ -282,7 +300,7 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-            {onOpenTopUp && (
+            {onOpenTopUp && pkg.status !== 'completed' && (
               <button 
                 type="button"
                 onClick={onOpenTopUp}
@@ -404,29 +422,33 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
           )}
 
           {/* Top-Up Active Badge */}
-          {pkg.topUps && pkg.topUps.length > 0 && (
-            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  fontSize: '11px',
-                  color: '#34d399',
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                  padding: '2px 8px',
-                  borderRadius: 'var(--radius-full)',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                <span>💰</span>
-                <span>
-                  +{currency}{pkg.topUps.reduce((s, t) => s + t.amount, 0).toLocaleString()} Topped Up (+{pkg.topUps.reduce((s, t) => s + t.addedDays, 0)} days)
+          {pkg.topUps && pkg.topUps.length > 0 && (() => {
+            const netAmt = pkg.topUps.reduce((s, t) => s + t.amount, 0);
+            const netDays = Math.round(pkg.topUps.reduce((s, t) => s + t.addedDays, 0) * 10) / 10;
+            return (
+              <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    color: netAmt >= 0 ? '#34d399' : '#fbbf24',
+                    background: netAmt >= 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                    border: netAmt >= 0 ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)',
+                    padding: '2px 8px',
+                    borderRadius: 'var(--radius-full)',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <span>💰</span>
+                  <span>
+                    {netAmt >= 0 ? '+' : '-'}{currency}{Math.abs(netAmt).toLocaleString()} Net Top-Up ({netDays >= 0 ? '+' : ''}{netDays} days)
+                  </span>
                 </span>
-              </span>
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Progress Bar */}
@@ -588,8 +610,8 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
           const topUps = pkg.topUps || [];
           const totalTopUpAmount = topUps.reduce((sum, t) => sum + t.amount, 0);
           const totalTopUpDays = topUps.reduce((sum, t) => sum + t.addedDays, 0);
-          const initialDays = Math.max(1, pkg.totalDays - totalTopUpDays);
-          const initialPaid = Math.max(0, (pkg.totalAmountPaid || 0) - totalTopUpAmount);
+          const initialDays = Math.max(1, Math.round((pkg.totalDays - totalTopUpDays) * 10) / 10);
+          const initialPaid = Math.max(0, Math.round((pkg.totalAmountPaid || 0) - totalTopUpAmount));
 
           return (
             <div
@@ -698,7 +720,9 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
                   </div>
 
                   {/* Top-Up Entries */}
-                  {topUps.map((t, idx) => (
+                  {topUps.map((t, idx) => {
+                    const isTransferOut = t.amount < 0;
+                    return (
                     <div
                       key={t.id || idx}
                       style={{
@@ -707,14 +731,16 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
                         alignItems: 'center',
                         padding: '8px 10px',
                         borderRadius: 'var(--radius-sm)',
-                        background: 'rgba(16, 185, 129, 0.08)',
-                        border: '1px solid rgba(16, 185, 129, 0.25)',
+                        background: isTransferOut ? 'rgba(245, 158, 11, 0.08)' : 'rgba(16, 185, 129, 0.08)',
+                        border: isTransferOut ? '1px solid rgba(245, 158, 11, 0.25)' : '1px solid rgba(16, 185, 129, 0.25)',
                         fontSize: '12px',
                       }}
                     >
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontWeight: 700, color: '#34d399' }}>Top-Up Advance</span>
+                          <span style={{ fontWeight: 700, color: isTransferOut ? '#fbbf24' : '#34d399' }}>
+                            {isTransferOut ? 'Balance Transferred' : 'Top-Up Advance'}
+                          </span>
                           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>📅 {t.date}</span>
                         </div>
                         {t.notes && (
@@ -725,11 +751,11 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: 800, color: '#34d399' }}>
-                            +{currency}{t.amount.toLocaleString()}
+                          <div style={{ fontWeight: 800, color: isTransferOut ? '#fbbf24' : '#34d399' }}>
+                            {isTransferOut ? '-' : '+'}{currency}{Math.abs(t.amount).toLocaleString()}
                           </div>
                           <div style={{ fontSize: '10.5px', color: 'var(--accent-carryover)', fontWeight: 600 }}>
-                            +{t.addedDays} days
+                            {t.addedDays >= 0 ? '+' : ''}{t.addedDays} days
                           </div>
                         </div>
 
@@ -737,11 +763,11 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              if (window.confirm(`Revert top-up of ${currency}${t.amount.toLocaleString()} (+${t.addedDays} days) made on ${t.date}?\n\nThis will restore the previous package budget and validity days.`)) {
+                              if (window.confirm(`Revert entry of ${isTransferOut ? '-' : '+'}${currency}${Math.abs(t.amount).toLocaleString()} (${t.addedDays} days) made on ${t.date}?\n\nThis will restore the previous package budget and validity days.`)) {
                                 onRevertTopUp(pkg.id, t.id);
                               }
                             }}
-                            title="Revert / Delete this top-up"
+                            title="Revert / Delete this entry"
                             style={{
                               background: 'rgba(239, 68, 68, 0.15)',
                               border: '1px solid rgba(239, 68, 68, 0.35)',
@@ -761,7 +787,8 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
 
                   {/* Total Cumulative Footer */}
                   <div

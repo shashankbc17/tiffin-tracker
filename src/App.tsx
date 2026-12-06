@@ -19,7 +19,8 @@ import {
   subscribeToCloudUserData,
   mergeRecords,
   mergePackages,
-  generateSampleData
+  generateSampleData,
+  generateVerifiedWhatsAppPlansAndRecords
 } from './services/storage';
 import { 
   formatDate, 
@@ -382,155 +383,65 @@ export const App: React.FC = () => {
     };
   }, [packages, records, config, user, activePackageId]);
 
-  // Self-healing rate & record reconciliation:
-  // 1. Reconcile breakfast package defaultPersons to 2 (2 plates/day), breakfastRate to ₹50, and budget to ₹3,400
-  // 2. Reconcile custom lunch rate (₹120) and persons (1 person)
-  // 3. Heal Oct 12 breakfast to delivered (late delivery confirmed in chat)
-  // 4. Update lunch skip records with descriptive comments
+  // One-time chat-audited reconciliation (Sep 21 – Dec 6, 2026):
+  // - Fixes Sep 19 Breakfast baseline (₹2,000 + ₹1,000 + ₹2,300 + ₹1,080 Lunch transfer = ₹6,380)
+  // - Marks Lunch plan (pkg_lunch_oct09) completed as of Nov 22 (cancelled from Nov 23; ₹3,600 consumed, ₹1,080 transferred)
+  // - Reconciles all chat-confirmed skips, Nov 17 (₹120), Nov 18–21 (₹150), Nov 23+ no lunch, and Nov 30–Dec 2 skips
+  // Guarded by localStorage key so future edits and top-ups are never overwritten.
   useEffect(() => {
-    // 1. Check if breakfast/lunch packages need default reconciliation or reverting recent test top-ups
-    let pkgsModified = false;
-    const reconciledPkgs = packages.map((p) => {
-      // Revert recent top-ups on lunch package back to verified clean 20-day plan (@ ₹120/day)
-      if (p.id === 'pkg_lunch_oct09' && (p.totalDays !== 20 || p.totalAmountPaid !== 2400 || (p.topUps && p.topUps.length > 0))) {
-        pkgsModified = true;
-        return {
-          ...p,
-          totalDays: 20,
-          totalAmountPaid: 2400,
-          topUps: [],
-          updatedAt: new Date().toISOString(),
-        };
-      }
+    const AUDIT_KEY = 'tiffinflow_audit_dec06_2026_v1';
+    try {
+      if (localStorage.getItem(AUDIT_KEY) === 'done') return;
+    } catch {}
 
-      if (p.includesBreakfast && !p.includesLunch) {
-        let changed = false;
-        const updated = { ...p };
-        if (updated.defaultPersons !== 2) {
-          updated.defaultPersons = 2;
-          changed = true;
-        }
-        if (updated.breakfastRate !== 50) {
-          updated.breakfastRate = 50;
-          changed = true;
-        }
-        if (updated.totalDays === 28 && updated.totalAmountPaid === 2400) {
-          updated.totalAmountPaid = 3400;
-          changed = true;
-        }
-        if (changed) {
-          pkgsModified = true;
-          return updated;
-        }
-      }
+    const hasAuditedPlans = packages.some(
+      (p) => p.id === 'pkg_breakfast_sep21' || p.id === 'pkg_lunch_oct09'
+    );
+    if (!hasAuditedPlans) return;
+
+    const verified = generateVerifiedWhatsAppPlansAndRecords();
+    const verifiedBreakfast = verified.packages[0];
+    const verifiedLunch = verified.packages[1];
+
+    const updatedPackages = packages.map((p) => {
+      if (p.id === 'pkg_breakfast_sep21') return verifiedBreakfast;
+      if (p.id === 'pkg_lunch_oct09') return verifiedLunch;
       return p;
     });
 
-    if (pkgsModified) {
-      setPackages(reconciledPkgs);
-      saveLocalPackages(reconciledPkgs);
-      if (user) {
-        syncUserDataToCloud(user.uid, config, reconciledPkgs, records, activePackageId);
-      }
+    // If user only had one of the two, ensure both are present
+    if (!updatedPackages.some((p) => p.id === 'pkg_breakfast_sep21')) {
+      updatedPackages.unshift(verifiedBreakfast);
+    }
+    if (!updatedPackages.some((p) => p.id === 'pkg_lunch_oct09')) {
+      updatedPackages.push(verifiedLunch);
     }
 
-    const currentPkgs = pkgsModified ? reconciledPkgs : packages;
-    const lPkg = currentPkgs.find((p) => p.status === 'active' && p.includesLunch && p.lunchRate > 0) || activePackage;
-    const bPkg = currentPkgs.find((p) => p.status === 'active' && p.includesBreakfast && p.breakfastRate > 0) || activePackage;
-
-    if (!lPkg && !bPkg) return;
-
-    let hasHealed = false;
-    const healedRecords = { ...records };
-
-    // Specific lunch skip descriptive comments
-    const lunchSkipDescriptions: Record<string, string> = {
-      '2026-10-10': "Cook off: Paksha ritual at cook's home (Carried over)",
-      '2026-10-15': 'Cook skip: Srinath messaged "Today no lunch" (Breakfast delivered)',
-      '2026-10-19': 'User skip: Out of town travel (Day 1 of 3, till Oct 21)',
-      '2026-10-20': 'User skip: Out of town travel (Day 2 of 3)',
-      '2026-10-21': 'User skip: Out of town travel (Day 3 of 3 - Resumed Oct 22)',
-    };
-
-    // Heal Oct 12 breakfast: food arrived late but was delivered
-    if (healedRecords['2026-10-12'] && healedRecords['2026-10-12'].breakfast?.status === 'skipped') {
-      healedRecords['2026-10-12'] = {
-        ...healedRecords['2026-10-12'],
-        breakfast: {
-          ...healedRecords['2026-10-12'].breakfast,
-          status: 'delivered',
-          persons: 2,
-          rate: 50,
-          notes: 'Delivered late (confirmed)',
-        },
-        updatedAt: new Date().toISOString(),
+    const updatedRecords: Record<string, DayRecord> = { ...records };
+    const nowIso = new Date().toISOString();
+    for (const [dateStr, rec] of Object.entries(verified.records)) {
+      updatedRecords[dateStr] = {
+        ...rec,
+        updatedAt: nowIso,
       };
-      hasHealed = true;
     }
 
-    for (const [dateStr, rec] of Object.entries(records)) {
-      let recModified = false;
-      let newB = rec.breakfast ? { ...rec.breakfast } : undefined;
-      let newL = rec.lunch ? { ...rec.lunch } : undefined;
+    const nextActiveId = verifiedBreakfast.id;
+    setPackages(updatedPackages);
+    saveLocalPackages(updatedPackages);
+    setRecords(updatedRecords);
+    saveLocalRecords(updatedRecords);
+    setActivePackageId(nextActiveId);
+    saveLocalActivePackageId(nextActiveId);
 
-      // Reconcile lunch rate and persons for dates governed by lunch package
-      if (lPkg && dateStr >= lPkg.startDate && newL) {
-        if (lPkg.lunchRate && (newL.rate !== lPkg.lunchRate && (newL.rate === 90 || !newL.rate))) {
-          newL.rate = lPkg.lunchRate;
-          recModified = true;
-        }
-        const expectedLPersons = lPkg.defaultPersons || 1;
-        if (newL.persons !== expectedLPersons) {
-          newL.persons = expectedLPersons;
-          recModified = true;
-        }
-      }
+    try {
+      localStorage.setItem(AUDIT_KEY, 'done');
+    } catch {}
 
-      // Reconcile breakfast rate and persons for dates governed by breakfast package
-      if (bPkg && dateStr >= bPkg.startDate && newB) {
-        const expectedBRate = bPkg.breakfastRate || 50;
-        if (newB.rate !== expectedBRate) {
-          newB.rate = expectedBRate;
-          recModified = true;
-        }
-        const expectedBPersons = bPkg.defaultPersons || 2;
-        if (newB.persons !== expectedBPersons) {
-          newB.persons = expectedBPersons;
-          recModified = true;
-        }
-      }
-
-      // Check lunch skip notes
-      if (lunchSkipDescriptions[dateStr] && newL && newL.status === 'skipped' && (!newL.notes || newL.notes === 'Carried over' || newL.notes === 'Out of town')) {
-        newL.notes = lunchSkipDescriptions[dateStr];
-        recModified = true;
-      }
-
-      // Revert and clean up any recent top-up notes on records if present
-      if (rec.notes && (rec.notes.includes('2280') || rec.notes.includes('2,280') || (rec.notes.includes('Topped up') && dateStr !== '2026-09-26'))) {
-        rec.notes = undefined;
-        recModified = true;
-      }
-
-      if (recModified) {
-        healedRecords[dateStr] = {
-          ...rec,
-          breakfast: newB || rec.breakfast,
-          lunch: newL || rec.lunch,
-          updatedAt: new Date().toISOString(),
-        };
-        hasHealed = true;
-      }
+    if (user) {
+      syncUserDataToCloud(user.uid, config, updatedPackages, updatedRecords, nextActiveId);
     }
-
-    if (hasHealed) {
-      setRecords(healedRecords);
-      saveLocalRecords(healedRecords);
-      if (user) {
-        syncUserDataToCloud(user.uid, config, currentPkgs, healedRecords, activePackageId);
-      }
-    }
-  }, [packages, activePackageId]);
+  }, [packages.length]);
 
   // Compute live carry-over and stats for currently active package
   const stats = calculateCarryOver(activePackage, records, config);
