@@ -385,6 +385,125 @@ export const App: React.FC = () => {
     };
   }, [packages, records, config, user, activePackageId]);
 
+  // One-time targeted fix for Nov 18–21 6-chapathi rate (₹120 -> ₹150) and ₹1,680 -> ₹1,560 transfer balance:
+  // Preserves 100% of user's manually marked calendar dates; only upgrades delivered Nov 18–21 lunch days
+  // and adjusts the Stop & Move transfer by the exact extra chapathi difference (₹120) so total = ₹1,760.
+  useEffect(() => {
+    const FIX_KEY = 'tiffinflow_nov18_21_150_fix_v1';
+    try {
+      if (localStorage.getItem(FIX_KEY) === 'done') return;
+    } catch {}
+
+    if (packages.length === 0 || Object.keys(records).length === 0) return;
+
+    const upgradeDates = ['2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21'];
+    const nowIso = new Date().toISOString();
+    let upgradedCount = 0;
+    const nextRecords = { ...records };
+
+    for (const d of upgradeDates) {
+      const rec = nextRecords[d];
+      if (rec?.lunch && (rec.lunch.status === 'delivered' || rec.lunch.status === 'extra') && rec.lunch.rate !== 150) {
+        const oldRate = rec.lunch.rate || 120;
+        if (oldRate < 150) {
+          upgradedCount++;
+        }
+        nextRecords[d] = {
+          ...rec,
+          lunch: {
+            ...rec.lunch,
+            rate: 150,
+            menuItem: rec.lunch.menuItem || '6 Chapathis',
+          },
+          updatedAt: nowIso,
+        };
+      }
+    }
+
+    let nextPackages = [...packages];
+    let pkgsChanged = false;
+    const extraCost = upgradedCount * 30;
+
+    if (extraCost > 0) {
+      const lunchIdx = nextPackages.findIndex((p) => p.includesLunch && !p.includesBreakfast);
+      const bfIdx = nextPackages.findIndex((p) => p.includesBreakfast && !p.includesLunch);
+
+      if (lunchIdx >= 0 && bfIdx >= 0) {
+        const lPkg = nextPackages[lunchIdx];
+        const bPkg = nextPackages[bfIdx];
+        const lTransferOutIdx = (lPkg.topUps || []).findIndex((t) => t.amount < 0);
+
+        if (lTransferOutIdx >= 0) {
+          const lOut = lPkg.topUps![lTransferOutIdx];
+          const absMoved = Math.abs(lOut.amount);
+          const bTransferInIdx = (bPkg.topUps || []).findIndex((t) => t.amount === absMoved);
+
+          if (bTransferInIdx >= 0) {
+            const bIn = bPkg.topUps![bTransferInIdx];
+            const correctedAmount = Math.max(0, absMoved - extraCost);
+
+            const lDaily = (lPkg.lunchRate || 120) * (lPkg.defaultPersons || 1);
+            const bDaily = (bPkg.breakfastRate || 50) * (bPkg.defaultPersons || 2);
+            const lRemovedDays = lDaily > 0 ? Math.round((correctedAmount / lDaily) * 10) / 10 : 0;
+            const bAddedDays = bDaily > 0 ? Math.round((correctedAmount / bDaily) * 10) / 10 : 0;
+
+            const updatedLTopUps = [...(lPkg.topUps || [])];
+            updatedLTopUps[lTransferOutIdx] = {
+              ...lOut,
+              amount: -correctedAmount,
+              addedDays: -lRemovedDays,
+              newTotalAmount: (lPkg.totalAmountPaid || 0) + extraCost,
+              newTotalDays: Math.max(1, Math.round((lOut.previousTotalDays - lRemovedDays) * 10) / 10),
+            };
+
+            nextPackages[lunchIdx] = {
+              ...lPkg,
+              totalAmountPaid: (lPkg.totalAmountPaid || 0) + extraCost,
+              totalDays: updatedLTopUps[lTransferOutIdx].newTotalDays,
+              topUps: updatedLTopUps,
+              updatedAt: nowIso,
+            };
+
+            const updatedBTopUps = [...(bPkg.topUps || [])];
+            updatedBTopUps[bTransferInIdx] = {
+              ...bIn,
+              amount: correctedAmount,
+              addedDays: bAddedDays,
+              newTotalAmount: Math.max(0, (bPkg.totalAmountPaid || 0) - extraCost),
+              newTotalDays: Math.max(1, Math.round((bIn.previousTotalDays + bAddedDays) * 10) / 10),
+            };
+
+            nextPackages[bfIdx] = {
+              ...bPkg,
+              totalAmountPaid: Math.max(0, (bPkg.totalAmountPaid || 0) - extraCost),
+              totalDays: updatedBTopUps[bTransferInIdx].newTotalDays,
+              topUps: updatedBTopUps,
+              updatedAt: nowIso,
+            };
+            pkgsChanged = true;
+          }
+        }
+      }
+    }
+
+    if (upgradedCount > 0) {
+      setRecords(nextRecords);
+      saveLocalRecords(nextRecords);
+    }
+    if (pkgsChanged) {
+      setPackages(nextPackages);
+      saveLocalPackages(nextPackages);
+    }
+
+    try {
+      localStorage.setItem(FIX_KEY, 'done');
+    } catch {}
+
+    if (user && (upgradedCount > 0 || pkgsChanged)) {
+      syncUserDataToCloud(user.uid, config, nextPackages, nextRecords, activePackageId);
+    }
+  }, [packages.length, Object.keys(records).length]);
+
   // Compute live carry-over and stats for currently active package
   const stats = calculateCarryOver(activePackage, records, config);
 

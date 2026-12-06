@@ -34,7 +34,8 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   const [lRateStr, setLRateStr] = useState<string>(
     String(record?.lunch?.rate && record.lunch.rate > 0 ? record.lunch.rate : effectiveRates.lunchRate)
   );
-  const lRate = Math.max(0, parseInt(lRateStr, 10) || effectiveRates.lunchRate);
+  const parsedLRate = parseInt(lRateStr, 10);
+  const lRate = !isNaN(parsedLRate) && parsedLRate >= 0 ? parsedLRate : effectiveRates.lunchRate;
 
   const { dateStr: todayStr } = getIstNow();
   const oneMonthAgoStr = addDays(todayStr, -30);
