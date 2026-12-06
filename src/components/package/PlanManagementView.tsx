@@ -18,6 +18,7 @@ import {
   PlusCircle,
   Wallet,
   History,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { InfoPopover } from '../common/InfoPopover';
 
@@ -31,6 +32,7 @@ interface PlanManagementViewProps {
   onSavePackage: (pkg: PackagePlan) => void;
   onEditPackage: (pkg: PackagePlan) => void;
   onOpenTopUp?: (pkg: PackagePlan) => void;
+  onOpenTransfer?: (pkg: PackagePlan) => void;
   onRevertTopUp?: (packageId: string, topUpId: string) => void;
   onDeletePackage: (packageId: string) => void;
   onOpenCreateModal?: () => void;
@@ -56,6 +58,7 @@ export const PlanManagementView: React.FC<PlanManagementViewProps> = ({
   onSavePackage,
   onEditPackage,
   onOpenTopUp,
+  onOpenTransfer,
   onRevertTopUp,
   onDeletePackage,
 }) => {
@@ -1079,16 +1082,38 @@ export const PlanManagementView: React.FC<PlanManagementViewProps> = ({
                   );
                 })()}
 
-                {/* Card Actions: Top-Up, Edit & Delete */}
+                {/* Card Actions: Top-Up, Stop & Move, Edit & Delete */}
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'flex-end',
+                    flexWrap: 'wrap',
                     gap: '8px',
                     paddingTop: '6px',
                     borderTop: '1px solid var(--glass-border)',
                   }}
                 >
+                  {onOpenTransfer && pkg.status !== 'completed' && packages.filter((p) => p.id !== pkg.id && p.status !== 'completed').length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenTransfer(pkg)}
+                      className="ios-btn ios-btn-secondary"
+                      style={{
+                        padding: '5px 12px',
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        color: '#fbbf24',
+                        borderColor: 'rgba(245, 158, 11, 0.4)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                      }}
+                    >
+                      <ArrowRightLeft size={13} />
+                      <span>Stop &amp; Move</span>
+                    </button>
+                  )}
+
                   {onOpenTopUp && pkg.status !== 'completed' && (
                     <button
                       type="button"

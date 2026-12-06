@@ -17,6 +17,7 @@ import {
   History,
   ChevronDown,
   ChevronUp,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { InfoPopover } from '../common/InfoPopover';
 
@@ -32,6 +33,7 @@ interface PackageSummaryCardProps {
   onOpenNewPackage: () => void;
   onEditPackage?: () => void;
   onOpenTopUp?: () => void;
+  onOpenTransfer?: () => void;
   onRevertTopUp?: (packageId: string, topUpId: string) => void;
   onDeletePackage?: (deleteLogs: boolean) => void;
   onExtractStatement?: () => void;
@@ -49,6 +51,7 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
   onOpenNewPackage,
   onEditPackage,
   onOpenTopUp,
+  onOpenTransfer,
   onRevertTopUp,
   onDeletePackage,
   onExtractStatement,
@@ -300,6 +303,31 @@ export const PackageSummaryCard: React.FC<PackageSummaryCardProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+            {onOpenTransfer && pkg.status !== 'completed' && packages.filter((p) => p.id !== pkg.id && p.status !== 'completed').length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenTransfer}
+                title="Stop this plan and move balance to another plan"
+                style={{
+                  background: 'rgba(245, 158, 11, 0.16)',
+                  border: '1px solid rgba(245, 158, 11, 0.42)',
+                  color: '#fbbf24',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  padding: '4px 9px',
+                  borderRadius: 'var(--radius-full)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <ArrowRightLeft size={11} />
+                <span>Stop &amp; Move</span>
+              </button>
+            )}
+
             {onOpenTopUp && pkg.status !== 'completed' && (
               <button 
                 type="button"

@@ -45,6 +45,7 @@ import { PackageSummaryCard } from './components/package/PackageSummaryCard';
 import { PlanManagementView } from './components/package/PlanManagementView';
 import { NewPackageModal } from './components/package/NewPackageModal';
 import { TopUpModal } from './components/package/TopUpModal';
+import { TransferBalanceModal } from './components/package/TransferBalanceModal';
 import { ExpenseBreakdown } from './components/analytics/ExpenseBreakdown';
 import { SettingsView } from './components/settings/SettingsView';
 import { MfaModal } from './components/common/MfaModal';
@@ -88,6 +89,8 @@ export const App: React.FC = () => {
   const [isNewPackageModalOpen, setIsNewPackageModalOpen] = useState(false);
   const [isTopUpModalOpen, setIsTopUpModalOpen] = useState(false);
   const [topUpTargetPackage, setTopUpTargetPackage] = useState<PackagePlan | null>(null);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [transferSourcePackage, setTransferSourcePackage] = useState<PackagePlan | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isHowToUseModalOpen, setIsHowToUseModalOpen] = useState(false);
   const [profileRevision, setProfileRevision] = useState(0);
@@ -681,6 +684,63 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleOpenTransfer = (pkg?: PackagePlan | null) => {
+    setTransferSourcePackage(pkg || activePackage);
+    setIsTransferModalOpen(true);
+  };
+
+  const handleConfirmTransfer = (
+    updatedSource: PackagePlan,
+    updatedTarget: PackagePlan,
+    clearMealsAfterStopDate: boolean,
+    stopDate: string
+  ) => {
+    const nextPackages = packages.map((p) => {
+      if (p.id === updatedSource.id) return updatedSource;
+      if (p.id === updatedTarget.id) return updatedTarget;
+      return p;
+    });
+    setPackages(nextPackages);
+    saveLocalPackages(nextPackages);
+    setActivePackageId(updatedTarget.id);
+    saveLocalActivePackageId(updatedTarget.id);
+
+    let nextRecords = records;
+    if (clearMealsAfterStopDate && stopDate) {
+      const updatedRecs = { ...records };
+      let changed = false;
+      const nowIso = new Date().toISOString();
+      for (const [dateStr, rec] of Object.entries(updatedRecs)) {
+        if (dateStr <= stopDate) continue;
+        let recModified = false;
+        const copy = { ...rec };
+
+        if (updatedSource.includesLunch && !updatedTarget.includesLunch && copy.lunch?.status && copy.lunch.status !== 'none') {
+          copy.lunch = { ...copy.lunch, status: 'none', notes: undefined };
+          recModified = true;
+        }
+        if (updatedSource.includesBreakfast && !updatedTarget.includesBreakfast && copy.breakfast?.status && copy.breakfast.status !== 'none') {
+          copy.breakfast = { ...copy.breakfast, status: 'none', notes: undefined };
+          recModified = true;
+        }
+        if (recModified) {
+          copy.updatedAt = nowIso;
+          updatedRecs[dateStr] = copy;
+          changed = true;
+        }
+      }
+      if (changed) {
+        nextRecords = updatedRecs;
+        setRecords(nextRecords);
+        saveLocalRecords(nextRecords);
+      }
+    }
+
+    if (user) {
+      syncUserDataToCloud(user.uid, config, nextPackages, nextRecords, updatedTarget.id);
+    }
+  };
+
   const handleSaveConfig = (newConfig: RateConfig) => {
     setConfig(newConfig);
     saveLocalConfig(newConfig);
@@ -907,6 +967,7 @@ export const App: React.FC = () => {
                 onOpenNewPackage={handleOpenCreateModal}
                 onEditPackage={handleOpenEditModal}
                 onOpenTopUp={() => handleOpenTopUp(activePackage)}
+                onOpenTransfer={() => handleOpenTransfer(activePackage)}
                 onRevertTopUp={handleRevertTopUp}
                 onDeletePackage={handleDeletePackage}
               />
@@ -939,6 +1000,7 @@ export const App: React.FC = () => {
             onSavePackage={handleSavePackage}
             onEditPackage={handleOpenEditModal}
             onOpenTopUp={(pkg) => handleOpenTopUp(pkg)}
+            onOpenTransfer={(pkg) => handleOpenTransfer(pkg)}
             onRevertTopUp={handleRevertTopUp}
             onDeletePackage={(id) => handleDeletePackageById(id, false)}
             onOpenCreateModal={handleOpenCreateModal}
@@ -1008,6 +1070,22 @@ export const App: React.FC = () => {
           onClose={() => {
             setIsTopUpModalOpen(false);
             setTopUpTargetPackage(null);
+          }}
+        />
+      )}
+
+      {/* Stop Plan & Transfer Balance Modal */}
+      {isTransferModalOpen && (
+        <TransferBalanceModal
+          isOpen={isTransferModalOpen}
+          sourcePackage={transferSourcePackage || activePackage}
+          packages={packages}
+          config={config}
+          records={records}
+          onConfirmTransfer={handleConfirmTransfer}
+          onClose={() => {
+            setIsTransferModalOpen(false);
+            setTransferSourcePackage(null);
           }}
         />
       )}

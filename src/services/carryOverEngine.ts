@@ -872,7 +872,7 @@ export function revertTopUpFromPackage(
   const targetTopUp = pkg.topUps?.find((t) => t.id === topUpId);
   if (!targetTopUp) return { updatedPkg: pkg, revertedTopUp: null };
 
-  const newTotalDays = Math.max(1, pkg.totalDays - targetTopUp.addedDays);
+  const newTotalDays = Math.max(1, Math.round((pkg.totalDays - targetTopUp.addedDays) * 10) / 10);
   const newTotalAmount = Math.max(0, (pkg.totalAmountPaid || 0) - targetTopUp.amount);
   const remainingTopUps = (pkg.topUps || []).filter((t) => t.id !== topUpId);
 
@@ -881,10 +881,74 @@ export function revertTopUpFromPackage(
     totalDays: newTotalDays,
     totalAmountPaid: newTotalAmount,
     topUps: remainingTopUps,
+    status: targetTopUp.amount < 0 && pkg.status === 'completed' ? 'active' : pkg.status,
+    endDate: targetTopUp.amount < 0 ? undefined : pkg.endDate,
     updatedAt: new Date().toISOString(),
   };
 
   return { updatedPkg, revertedTopUp: targetTopUp };
+}
+
+/**
+ * Stop/complete a source plan and transfer its remaining balance into a target plan
+ */
+export function transferPlanBalance(
+  sourcePkg: PackagePlan,
+  targetPkg: PackagePlan,
+  params: {
+    amount: number;
+    date: string;
+    stopDate: string;
+    notes?: string;
+  }
+): { updatedSource: PackagePlan; updatedTarget: PackagePlan } {
+  const sourceDailyCost =
+    ((sourcePkg.includesBreakfast ? sourcePkg.breakfastRate : 0) +
+      (sourcePkg.includesLunch ? sourcePkg.lunchRate : 0)) *
+    (sourcePkg.defaultPersons || 1);
+  const targetDailyCost =
+    ((targetPkg.includesBreakfast ? targetPkg.breakfastRate : 0) +
+      (targetPkg.includesLunch ? targetPkg.lunchRate : 0)) *
+    (targetPkg.defaultPersons || 1);
+
+  const removedDays =
+    sourceDailyCost > 0 ? Math.round((params.amount / sourceDailyCost) * 10) / 10 : 0;
+  const addedDays =
+    targetDailyCost > 0 ? Math.round((params.amount / targetDailyCost) * 10) / 10 : 0;
+
+  const nowIso = new Date().toISOString();
+
+  const sourceTransferOut: TopUpRecord = {
+    id: `transfer_out_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    date: params.date,
+    amount: -params.amount,
+    addedDays: -removedDays,
+    previousTotalDays: sourcePkg.totalDays,
+    newTotalDays: Math.max(1, Math.round((sourcePkg.totalDays - removedDays) * 10) / 10),
+    previousTotalAmount: sourcePkg.totalAmountPaid || 0,
+    newTotalAmount: Math.max(0, (sourcePkg.totalAmountPaid || 0) - params.amount),
+    notes: params.notes || `Stopped plan & transferred balance to ${targetPkg.title}`,
+    createdAt: nowIso,
+  };
+
+  const updatedSource: PackagePlan = {
+    ...sourcePkg,
+    status: 'completed',
+    endDate: params.stopDate,
+    totalDays: sourceTransferOut.newTotalDays,
+    totalAmountPaid: sourceTransferOut.newTotalAmount,
+    topUps: [...(sourcePkg.topUps || []), sourceTransferOut],
+    updatedAt: nowIso,
+  };
+
+  const { updatedPkg: updatedTarget } = applyTopUpToPackage(targetPkg, {
+    date: params.date,
+    amount: params.amount,
+    addedDays,
+    notes: params.notes || `Balance transferred from ${sourcePkg.title} (stopped ${params.stopDate})`,
+  });
+
+  return { updatedSource, updatedTarget };
 }
 
 
