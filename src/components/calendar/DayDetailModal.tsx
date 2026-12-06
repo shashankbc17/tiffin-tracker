@@ -31,7 +31,10 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   const lPlanPersons = effectiveRates.lunchPersons;
   const currency = config.currency || '₹';
   const bRate = record?.breakfast?.rate && record.breakfast.rate > 0 ? record.breakfast.rate : effectiveRates.breakfastRate;
-  const lRate = record?.lunch?.rate && record.lunch.rate > 0 ? record.lunch.rate : effectiveRates.lunchRate;
+  const [lRateStr, setLRateStr] = useState<string>(
+    String(record?.lunch?.rate && record.lunch.rate > 0 ? record.lunch.rate : effectiveRates.lunchRate)
+  );
+  const lRate = Math.max(0, parseInt(lRateStr, 10) || effectiveRates.lunchRate);
 
   const { dateStr: todayStr } = getIstNow();
   const oneMonthAgoStr = addDays(todayStr, -30);
@@ -447,9 +450,27 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <UtensilsCrossed size={16} color="#34d399" />
                 <span style={{ fontWeight: 600, fontSize: '14px' }}>Lunch</span>
-                <span style={{ fontSize: '10.5px', color: '#34d399', background: 'rgba(16, 185, 129, 0.12)', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
-                  {currency}{lRate}/day
-                </span>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontSize: '10.5px', color: '#34d399', background: 'rgba(16, 185, 129, 0.12)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                  <span>{currency}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    disabled={isOlderThan1Month}
+                    value={lRateStr}
+                    onChange={(e) => setLRateStr(e.target.value)}
+                    style={{
+                      width: '36px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#34d399',
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      outline: 'none',
+                    }}
+                    title="Rate per person for this day"
+                  />
+                </label>
                 {lAutoDelivered && (
                   <span style={{ fontSize: '10px', color: '#60a5fa', background: 'rgba(59, 130, 246, 0.15)', padding: '1px 5px', borderRadius: '4px', fontWeight: 600 }}>
                     ⚡ Auto

@@ -19,8 +19,7 @@ import {
   subscribeToCloudUserData,
   mergeRecords,
   mergePackages,
-  generateSampleData,
-  generateVerifiedWhatsAppPlansAndRecords
+  generateSampleData
 } from './services/storage';
 import { 
   formatDate, 
@@ -382,66 +381,6 @@ export const App: React.FC = () => {
       document.removeEventListener('visibilitychange', handleFocusOrVisible);
     };
   }, [packages, records, config, user, activePackageId]);
-
-  // One-time chat-audited reconciliation (Sep 21 – Dec 6, 2026):
-  // - Fixes Sep 19 Breakfast baseline (₹2,000 + ₹1,000 + ₹2,300 + ₹1,080 Lunch transfer = ₹6,380)
-  // - Marks Lunch plan (pkg_lunch_oct09) completed as of Nov 22 (cancelled from Nov 23; ₹3,600 consumed, ₹1,080 transferred)
-  // - Reconciles all chat-confirmed skips, Nov 17 (₹120), Nov 18–21 (₹150), Nov 23+ no lunch, and Nov 30–Dec 2 skips
-  // Guarded by localStorage key so future edits and top-ups are never overwritten.
-  useEffect(() => {
-    const AUDIT_KEY = 'tiffinflow_audit_dec06_2026_v1';
-    try {
-      if (localStorage.getItem(AUDIT_KEY) === 'done') return;
-    } catch {}
-
-    const hasAuditedPlans = packages.some(
-      (p) => p.id === 'pkg_breakfast_sep21' || p.id === 'pkg_lunch_oct09'
-    );
-    if (!hasAuditedPlans) return;
-
-    const verified = generateVerifiedWhatsAppPlansAndRecords();
-    const verifiedBreakfast = verified.packages[0];
-    const verifiedLunch = verified.packages[1];
-
-    const updatedPackages = packages.map((p) => {
-      if (p.id === 'pkg_breakfast_sep21') return verifiedBreakfast;
-      if (p.id === 'pkg_lunch_oct09') return verifiedLunch;
-      return p;
-    });
-
-    // If user only had one of the two, ensure both are present
-    if (!updatedPackages.some((p) => p.id === 'pkg_breakfast_sep21')) {
-      updatedPackages.unshift(verifiedBreakfast);
-    }
-    if (!updatedPackages.some((p) => p.id === 'pkg_lunch_oct09')) {
-      updatedPackages.push(verifiedLunch);
-    }
-
-    const updatedRecords: Record<string, DayRecord> = { ...records };
-    const nowIso = new Date().toISOString();
-    for (const [dateStr, rec] of Object.entries(verified.records)) {
-      updatedRecords[dateStr] = {
-        ...rec,
-        updatedAt: nowIso,
-      };
-    }
-
-    const nextActiveId = verifiedBreakfast.id;
-    setPackages(updatedPackages);
-    saveLocalPackages(updatedPackages);
-    setRecords(updatedRecords);
-    saveLocalRecords(updatedRecords);
-    setActivePackageId(nextActiveId);
-    saveLocalActivePackageId(nextActiveId);
-
-    try {
-      localStorage.setItem(AUDIT_KEY, 'done');
-    } catch {}
-
-    if (user) {
-      syncUserDataToCloud(user.uid, config, updatedPackages, updatedRecords, nextActiveId);
-    }
-  }, [packages.length]);
 
   // Compute live carry-over and stats for currently active package
   const stats = calculateCarryOver(activePackage, records, config);
